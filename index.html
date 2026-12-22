@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080611">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Hobi Odası</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: #080611; color: #fff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overscroll-behavior: none;
+    }
+    button { font: inherit; }
+    #room-screen {
+      width: 100%; height: 100%; display: grid; place-items: center;
+      background: #080611;
+    }
+    .room-stage {
+      position: relative;
+      width: min(100vw, 56.3136dvh);
+      aspect-ratio: 941 / 1671;
+      overflow: hidden;
+      background: #171022;
+      box-shadow: 0 0 42px #000b;
+    }
+    .room-art {
+      display: block; width: 100%; height: 100%; object-fit: fill;
+      -webkit-user-drag: none; user-select: none;
+    }
+    .arcade-hotspot {
+      position: absolute;
+      left: 48.0213%; top: 47.2142%;
+      width: 25.543%; height: 31.2173%;
+      padding: 0; border: 0; background: transparent;
+      clip-path: polygon(
+        0 3.36%,
+        0.91% 95.42%,
+        99.99% 100%,
+        97.71% 0
+      );
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .arcade-hotspot:focus-visible {
+      outline: 3px solid #fff; outline-offset: -5px;
+      clip-path: none; background: #ffffff18;
+    }
+    #game-screen {
+      position: fixed; inset: 0; z-index: 10; display: none;
+      width: 100%; height: 100%; background: #000;
+    }
+    #game-screen.active { display: block; }
+    #game-frame {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      border: 0; background: #000;
+    }
+    .game-toolbar {
+      position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; pointer-events: none;
+    }
+    .game-toolbar button, .game-toolbar a {
+      pointer-events: auto; min-height: 42px; display: inline-flex;
+      align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 14px; border: 1px solid #ffffff35;
+      border-radius: 12px; color: #fff; background: #171321dd;
+      text-decoration: none; font-size: 14px; font-weight: 650;
+      box-shadow: 0 3px 18px #0008; backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .rotate-hint {
+      position: absolute; z-index: 2; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%); padding: 8px 12px; border-radius: 999px;
+      color: #fff; background: #171321d9; border: 1px solid #ffffff25;
+      font-size: 12px; white-space: nowrap; pointer-events: none;
+    }
+    @media (orientation: landscape) {
+      .rotate-hint { display: none; }
+    }
+    .version {
+      position: fixed; z-index: 1; bottom: max(4px, env(safe-area-inset-bottom));
+      right: 8px; color: #ffffff70; font-size: 10px;
+      text-shadow: 0 1px 3px #000; pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #game-screen { animation: appear .18s ease-out; }
+      @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+    }
+  </style>
+</head>
+<body>
+  <main id="room-screen" aria-label="Hobi odası">
+    <div class="room-stage">
+      <img class="room-art" src="assets/hobiodasi.png" alt="Mor ışıklarla aydınlatılmış retro hobi odası" draggable="false">
+      <button
+        class="arcade-hotspot"
+        id="arcade-hotspot"
+        type="button"
+        aria-label="Arcade makinesinde Spelunky oyna"
+        title="Spelunky oyna"
+      ></button>
+    </div>
+  </main>
+
+  <section id="game-screen" aria-label="Spelunky oyun ekranı">
+    <iframe
+      id="game-frame"
+      title="Spelunky Classic HD"
+      allow="autoplay; fullscreen; gamepad"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+    ></iframe>
+    <nav class="game-toolbar" aria-label="Oyun seçenekleri">
+      <button id="back-button" type="button">← Odaya dön</button>
+      <a id="open-game-link" href="https://yancharkin.github.io/SpelunkyClassicHDhtml5/" target="_blank" rel="noopener noreferrer">Ayrı sekmede aç ↗</a>
+    </nav>
+    <div class="rotate-hint">Daha rahat oynamak için telefonu yatay çevir</div>
+  </section>
+
+  <div class="version">Hobi Odası · v1.0</div>
+
+  <script>
+    (() => {
+      const GAME_URL = "https://yancharkin.github.io/SpelunkyClassicHDhtml5/";
+      const roomScreen = document.getElementById("room-screen");
+      const gameScreen = document.getElementById("game-screen");
+      const gameFrame = document.getElementById("game-frame");
+      const arcadeHotspot = document.getElementById("arcade-hotspot");
+      const backButton = document.getElementById("back-button");
+
+      async function enterGame() {
+        gameScreen.classList.add("active");
+        roomScreen.hidden = true;
+
+        if (!gameFrame.src || gameFrame.src === "about:blank") {
+          gameFrame.src = GAME_URL;
+        }
+
+        // Fullscreen and orientation lock are best-effort: browser support varies,
+        // especially on iOS. The game still opens in the full-screen overlay.
+        try {
+          if (!document.fullscreenElement && gameScreen.requestFullscreen) {
+            await gameScreen.requestFullscreen();
+          }
+        } catch (_) {}
+
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock("landscape");
+          }
+        } catch (_) {}
+      }
+
+      async function returnToRoom() {
+        gameFrame.src = "about:blank";
+        gameScreen.classList.remove("active");
+        roomScreen.hidden = false;
+
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch (_) {}
+
+        try {
+          if (screen.orientation && screen.orientation.unlock) {
+            screen.orientation.unlock();
+          }
+        } catch (_) {}
+      }
+
+      arcadeHotspot.addEventListener("click", enterGame);
+      backButton.addEventListener("click", returnToRoom);
+
+      // If the user exits fullscreen with the browser's system gesture,
+      // keep the game screen available and the return control visible.
+      document.addEventListener("fullscreenchange", () => {
+        if (gameScreen.classList.contains("active")) {
+          gameScreen.classList.add("active");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
